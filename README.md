@@ -2,6 +2,10 @@
 
 Overlay leve em Rust (`eframe`/`egui`) usando **Game State Integration (GSI)** oficial da Valve (o próprio jogo envia os dados; nada é lido da memória).
 
+| Overlay compacto | Modo janela |
+|---|---|
+| ![Overlay compacto sobre o jogo, com relógio, modo, Roshan e os timers de Rio, Bounty e Lotus](docs/overlay.png) | ![Modo janela com preferências, herói e os quatro timers](docs/modo-janela.png) |
+
 ## Funcionalidades
 - **Modo TURBO / NORMAL** com 1 clique, lembrado entre aberturas. O GSI não informa o modo (o campo `customgamename` vem vazio também no Turbo), então, no começo de cada partida, o botão fica amarelo com "TURBO?"/"NORMAL?" por 30s para você conferir
 - **Runa do Rio (2m)**, **Bounty (4m)**, **Lotus (3m / 1m30 Turbo)**, **XP (7m)**, com aviso sonoro 10s antes das runas e do Lotus (o overlay mostra Rio, Bounty e Lotus; o XP aparece no modo janela)
