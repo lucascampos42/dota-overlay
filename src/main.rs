@@ -39,12 +39,22 @@ fn steam_roots() -> Vec<PathBuf> {
 fn windows_steam_path() -> Option<PathBuf> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let out = std::process::Command::new("reg")
-        .args(["query", r"HKCU\Software\Valve\Steam", "/v", "SteamPath"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .ok()?;
-    parse_reg_sz(&String::from_utf8_lossy(&out.stdout)).map(PathBuf::from)
+    for (key, val) in [
+        (r"HKCU\Software\Valve\Steam", "SteamPath"),
+        (r"HKLM\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
+    ] {
+        let Ok(out) = std::process::Command::new("reg")
+            .args(["query", key, "/v", val])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+        else {
+            continue;
+        };
+        if let Some(p) = parse_reg_sz(&String::from_utf8_lossy(&out.stdout)) {
+            return Some(PathBuf::from(p));
+        }
+    }
+    None
 }
 
 /// Valor de uma linha "    SteamPath    REG_SZ    c:/program files (x86)/steam".
@@ -72,7 +82,9 @@ fn find_dota_gsi_dir() -> Option<PathBuf> {
     steam_roots()
         .into_iter()
         .flat_map(|root| {
-            let vdf = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")).unwrap_or_default();
+            let vdf = std::fs::read_to_string(root.join("config/libraryfolders.vdf"))
+                .or_else(|_| std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")))
+                .unwrap_or_default();
             std::iter::once(root).chain(library_paths(&vdf))
         })
         .map(|lib| lib.join(GSI_SUBDIR))
@@ -82,10 +94,10 @@ fn find_dota_gsi_dir() -> Option<PathBuf> {
 fn is_gsi_installed() -> bool {
     find_dota_gsi_dir()
         .and_then(|d| std::fs::read_to_string(d.join("gamestate_integration_overlay.cfg")).ok())
-        .is_some_and(|cfg| cfg == GSI_CFG) // cfg antiga conta como não instalada
+        .is_some_and(|cfg| cfg.replace("\r\n", "\n") == GSI_CFG.replace("\r\n", "\n"))
 }
 
-fn install_gsi() -> Result<(), String> {
+fn install_gsi() -> Result<PathBuf, String> {
     let Some(dir) = find_dota_gsi_dir() else {
         // Sem o Dota à vista: deixa o arquivo ao lado do executável para cópia manual.
         let manual = std::env::current_exe()
@@ -101,7 +113,9 @@ fn install_gsi() -> Result<(), String> {
         });
     };
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    std::fs::write(dir.join("gamestate_integration_overlay.cfg"), GSI_CFG).map_err(|e| e.to_string())
+    let file = dir.join("gamestate_integration_overlay.cfg");
+    std::fs::write(&file, GSI_CFG).map_err(|e| e.to_string())?;
+    Ok(file)
 }
 
 #[derive(Clone)]
@@ -213,10 +227,20 @@ fn start_gsi_server(state: Arc<Mutex<GameState>>) -> std::io::Result<()> {
                         if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
                             header_end = Some(pos + 4);
                             let headers = String::from_utf8_lossy(&buf[..pos]);
+                            let mut expect_continue = false;
                             for line in headers.lines() {
-                                if let Some(val) = line.strip_prefix("Content-Length:").or_else(|| line.strip_prefix("content-length:")) {
-                                    content_len = val.trim().parse().ok();
+                                if let Some((k, v)) = line.split_once(':') {
+                                    if k.trim().eq_ignore_ascii_case("content-length") {
+                                        content_len = v.trim().parse().ok();
+                                    } else if k.trim().eq_ignore_ascii_case("expect")
+                                        && v.trim().eq_ignore_ascii_case("100-continue")
+                                    {
+                                        expect_continue = true;
+                                    }
                                 }
+                            }
+                            if expect_continue && content_len.is_some_and(|c| buf.len() < pos + 4 + c) {
+                                let _ = stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n");
                             }
                         }
                     }
@@ -230,7 +254,8 @@ fn start_gsi_server(state: Arc<Mutex<GameState>>) -> std::io::Result<()> {
                 }
 
                 if let Some(hend) = header_end {
-                    let body = &buf[hend..];
+                    let body_end = content_len.map_or(buf.len(), |c| (hend + c).min(buf.len()));
+                    let body = &buf[hend..body_end];
                     if let Ok(payload) = serde_json::from_slice::<GsiPayload>(body) {
                         if let Ok(mut st) = state.lock() {
                             st.last_update = Some(Instant::now());
@@ -945,9 +970,9 @@ impl eframe::App for DotaOverlayApp {
                     ui.horizontal(|ui| {
                         if !self.gsi_installed && ui.button("Instalar GSI").clicked() {
                             match install_gsi() {
-                                Ok(()) => {
+                                Ok(path) => {
                                     self.gsi_installed = true;
-                                    self.gsi_msg = Some("GSI instalado! Reabra o Dota.".to_string());
+                                    self.gsi_msg = Some(format!("GSI instalado em {}! Reabra o Dota.", path.display()));
                                 }
                                 Err(e) => self.gsi_msg = Some(e),
                             }
@@ -1003,10 +1028,8 @@ impl eframe::App for DotaOverlayApp {
                         if gs.buyback_ready == Some(true) {
                             ui.colored_label(green, "BB");
                         }
-                        match gs.ult_cooldown {
-                            Some(0) => _ = ui.colored_label(green, "ULT"),
-                            Some(cd) => _ = ui.label(format!("ULT {cd}")),
-                            None => {}
+                        if gs.ult_cooldown == Some(0) {
+                            ui.colored_label(green, "ULT");
                         }
                     }
                     if low_hp {
