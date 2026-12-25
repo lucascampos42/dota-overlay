@@ -310,9 +310,9 @@ fn fmt_time(secs: i32) -> String {
 }
 
 const WIDTH: f32 = 315.0;
-// Modo janela: maior, com detalhes e explicações.
-const WINDOW_W: f32 = 620.0;
-const WINDOW_H: f32 = 520.0;
+// Modo janela: cabe inteiro sem rolagem com "Como funciona" fechado.
+const WINDOW_W: f32 = 660.0;
+const WINDOW_H: f32 = 580.0;
 
 // Tempos do patch 7.42.
 const RIVER: i32 = 120;
@@ -331,23 +331,24 @@ const EXPLAIN: &[&str] = &[
     "O Dota 2 envia os dados por GSI para 127.0.0.1:4000; o app não lê a memória do jogo.",
 ];
 
-// Paleta gamer: navy escuro + ciano de destaque.
-const ACCENT: egui::Color32 = egui::Color32::from_rgb(0, 195, 255);
-const GOOD: egui::Color32 = egui::Color32::from_rgb(0, 255, 160);
-const BAD: egui::Color32 = egui::Color32::from_rgb(255, 70, 90);
-const GOLD: egui::Color32 = egui::Color32::from_rgb(255, 200, 60);
-const PURPLE: egui::Color32 = egui::Color32::from_rgb(185, 130, 255);
-const BLUE: egui::Color32 = egui::Color32::from_rgb(90, 160, 255);
-const CARD_BG: egui::Color32 = egui::Color32::from_rgb(18, 22, 32);
-const CARD_STROKE: egui::Color32 = egui::Color32::from_rgb(32, 39, 54);
+// Paleta cyberpunk: obsidian + ciano elétrico + magenta neon.
+const ACCENT: egui::Color32 = egui::Color32::from_rgb(0, 240, 255);
+const MAGENTA: egui::Color32 = egui::Color32::from_rgb(255, 42, 133);
+const GOOD: egui::Color32 = egui::Color32::from_rgb(0, 255, 156);
+const BAD: egui::Color32 = egui::Color32::from_rgb(255, 32, 85);
+const GOLD: egui::Color32 = egui::Color32::from_rgb(252, 238, 10);
+const PURPLE: egui::Color32 = egui::Color32::from_rgb(200, 80, 255);
+const BLUE: egui::Color32 = egui::Color32::from_rgb(0, 185, 255);
+const CARD_BG: egui::Color32 = egui::Color32::from_rgb(13, 16, 29);
+const CARD_STROKE: egui::Color32 = egui::Color32::from_rgb(29, 42, 68);
 
-/// Paleta escura com cantos arredondados e destaque ciano.
+/// Paleta cyberpunk escura com cantos retos e destaque neon.
 fn gamer_visuals() -> egui::Visuals {
     let mut v = egui::Visuals::dark();
-    v.panel_fill = egui::Color32::from_rgb(8, 10, 16);
-    v.window_fill = egui::Color32::from_rgb(8, 10, 16);
-    v.extreme_bg_color = egui::Color32::from_rgb(4, 6, 10);
-    v.faint_bg_color = egui::Color32::from_rgb(18, 22, 32);
+    v.panel_fill = WINDOW_BG;
+    v.window_fill = WINDOW_BG;
+    v.extreme_bg_color = egui::Color32::from_rgb(4, 5, 10);
+    v.faint_bg_color = CARD_BG;
     v.selection.bg_fill = ACCENT;
     v.hyperlink_color = ACCENT;
     for w in [
@@ -356,78 +357,164 @@ fn gamer_visuals() -> egui::Visuals {
         &mut v.widgets.active,
         &mut v.widgets.open,
     ] {
-        w.rounding = egui::Rounding::same(6.0);
+        w.rounding = egui::Rounding::same(2.0);
     }
-    v.widgets.inactive.bg_fill = egui::Color32::from_rgb(22, 28, 42);
-    v.widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(50, 62, 90));
+    v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(24, 34, 56));
+    v.widgets.inactive.bg_fill = egui::Color32::from_rgb(18, 24, 40);
+    v.widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(42, 60, 96));
     v.widgets.hovered.bg_fill = egui::Color32::from_rgb(0, 55, 80);
     v.widgets.active.bg_fill = egui::Color32::from_rgb(0, 90, 125);
     v.widgets.open.bg_fill = egui::Color32::from_rgb(0, 70, 100);
     v
 }
 
-const MUTED: egui::Color32 = egui::Color32::from_rgb(130, 140, 160);
-const WINDOW_BG: egui::Color32 = egui::Color32::from_rgb(11, 14, 21);
+const MUTED: egui::Color32 = egui::Color32::from_rgb(122, 138, 170);
+const WINDOW_BG: egui::Color32 = egui::Color32::from_rgb(7, 8, 15);
 
-/// Card do modo janela: cantos bem arredondados, borda discreta.
-fn card<R>(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui) -> R) -> R {
-    egui::Frame::none()
-        .fill(CARD_BG)
-        .rounding(egui::Rounding::same(12.0))
-        .inner_margin(egui::vec2(14.0, 12.0))
-        .stroke(egui::Stroke::new(1.0_f32, CARD_STROKE))
+/// Fundo HUD: scanlines sutis e barra neon dupla no topo.
+fn paint_cyber_bg(ui: &egui::Ui) {
+    let r = ui.max_rect();
+    let p = ui.painter();
+    let scan = egui::Stroke::new(1.0_f32, egui::Color32::from_rgba_unmultiplied(0, 240, 255, 5));
+    let mut y = r.top();
+    while y < r.bottom() {
+        p.line_segment([egui::pos2(r.left(), y), egui::pos2(r.right(), y)], scan);
+        y += 4.0;
+    }
+    let split = r.left() + r.width() * 0.65;
+    p.rect_filled(egui::Rect::from_min_max(r.left_top(), egui::pos2(split, r.top() + 2.0)), 0.0, ACCENT);
+    p.rect_filled(egui::Rect::from_min_max(egui::pos2(split, r.top()), egui::pos2(r.right(), r.top() + 2.0)), 0.0, MAGENTA);
+}
+
+/// Botão de opção segmentado: destaque ciano/magenta quando selecionado.
+fn voice_chip(ui: &mut egui::Ui, current: &mut Voice, value: Voice, label: &str) {
+    let active = *current == value;
+    let fill = if active { MAGENTA.gamma_multiply(0.20) } else { egui::Color32::from_rgb(18, 24, 40) };
+    let stroke = if active { ACCENT } else { CARD_STROKE };
+    let text_color = if active { ACCENT } else { egui::Color32::from_rgb(185, 194, 212) };
+    let btn = egui::Button::new(egui::RichText::new(label).size(12.0).strong().color(text_color))
+        .fill(fill)
+        .stroke(egui::Stroke::new(1.0_f32, stroke))
+        .rounding(egui::Rounding::same(2.0));
+    if ui.add(btn).clicked() {
+        *current = value;
+    }
+}
+
+/// Botão de ação com fundo suave e borda na cor de destaque.
+fn action_btn(label: &str, color: egui::Color32) -> egui::Button<'static> {
+    egui::Button::new(egui::RichText::new(label).size(12.0).strong().color(color))
+        .fill(color.gamma_multiply(0.15))
+        .stroke(egui::Stroke::new(1.0_f32, color.gamma_multiply(0.6)))
+        .rounding(egui::Rounding::same(2.0))
+}
+
+/// Card cyberpunk com cantoneiras neon em L.
+fn card_tinted<R>(
+    ui: &mut egui::Ui,
+    fill: egui::Color32,
+    stroke: egui::Color32,
+    accent: egui::Color32,
+    add_contents: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
+    let resp = egui::Frame::none()
+        .fill(fill)
+        .rounding(egui::Rounding::same(2.0))
+        .inner_margin(egui::vec2(12.0, 9.0))
+        .stroke(egui::Stroke::new(1.0_f32, stroke))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add_contents(ui)
-        })
-        .inner
+        });
+    let r = resp.response.rect;
+    let p = ui.painter();
+    let s = egui::Stroke::new(1.5_f32, accent);
+    let l = 8.0;
+    p.line_segment([r.left_top(), r.left_top() + egui::vec2(l, 0.0)], s);
+    p.line_segment([r.left_top(), r.left_top() + egui::vec2(0.0, l)], s);
+    p.line_segment([r.right_bottom(), r.right_bottom() - egui::vec2(l, 0.0)], s);
+    p.line_segment([r.right_bottom(), r.right_bottom() - egui::vec2(0.0, l)], s);
+    resp.inner
 }
 
-/// Título de seção: pequeno, em maiúsculas e apagado, como em apps atuais.
+/// Card do modo janela: painel cyberdeck padrão.
+fn card<R>(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    card_tinted(ui, CARD_BG, CARD_STROKE, ACCENT.gamma_multiply(0.55), add_contents)
+}
+
+/// Título de seção cyberpunk com barra dupla magenta/ciano.
 fn section_header(ui: &mut egui::Ui, title: &str) {
-    ui.add_space(10.0);
-    ui.label(egui::RichText::new(title.to_uppercase()).size(11.0).strong().color(MUTED));
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let (b1, _) = ui.allocate_exact_size(egui::vec2(2.0, 11.0), egui::Sense::hover());
+        ui.painter().rect_filled(b1, 0.0, MAGENTA);
+        let (b2, _) = ui.allocate_exact_size(egui::vec2(2.0, 11.0), egui::Sense::hover());
+        ui.painter().rect_filled(b2, 0.0, ACCENT);
+        ui.add_space(2.0);
+        ui.label(egui::RichText::new("//").size(11.5).strong().monospace().color(MAGENTA));
+        ui.label(
+            egui::RichText::new(title.to_uppercase())
+                .size(11.5)
+                .strong()
+                .color(egui::Color32::from_rgb(200, 214, 238)),
+        );
+    });
     ui.add_space(2.0);
 }
 
-/// Etiqueta de status: fundo da cor bem suave, texto na cor.
+/// Etiqueta de status: cantos retos, fundo suave.
 fn pill(ui: &mut egui::Ui, text: &str, color: egui::Color32) {
     egui::Frame::none()
-        .fill(color.gamma_multiply(0.16))
-        .stroke(egui::Stroke::new(1.0_f32, color.gamma_multiply(0.45)))
-        .rounding(egui::Rounding::same(12.0))
-        .inner_margin(egui::vec2(10.0, 3.0))
+        .fill(color.gamma_multiply(0.15))
+        .stroke(egui::Stroke::new(1.0_f32, color.gamma_multiply(0.5)))
+        .rounding(egui::Rounding::same(2.0))
+        .inner_margin(egui::vec2(8.0, 2.0))
         .show(ui, |ui| {
-            ui.label(egui::RichText::new(text).strong().size(12.0).color(color));
+            ui.label(egui::RichText::new(text).strong().size(11.5).color(color));
         });
 }
 
-/// Interruptor liga/desliga com o texto ao lado; clicar em qualquer um alterna.
+/// Interruptor angular cyberpunk; clicar no bloco ou texto alterna.
 fn switch(ui: &mut egui::Ui, on: &mut bool, text: &str) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
-        let (rect, knob) = ui.allocate_exact_size(egui::vec2(32.0, 18.0), egui::Sense::click());
-        let label = ui.add(egui::Label::new(egui::RichText::new(text).color(egui::Color32::from_rgb(220, 226, 238))).sense(egui::Sense::click()));
+        let (rect, knob) = ui.allocate_exact_size(egui::vec2(30.0, 15.0), egui::Sense::click());
+        let label = ui.add(
+            egui::Label::new(egui::RichText::new(text).size(12.5).color(egui::Color32::from_rgb(215, 224, 240)))
+                .sense(egui::Sense::click()),
+        );
         if knob.clicked() || label.clicked() {
             *on = !*on;
         }
         let t = ui.ctx().animate_bool(knob.id, *on);
-        let track = if *on { ACCENT.gamma_multiply(0.85) } else { egui::Color32::from_rgb(48, 56, 74) };
+        let fill = if *on { ACCENT.gamma_multiply(0.22) } else { egui::Color32::from_rgb(18, 23, 36) };
+        let border = if *on { ACCENT } else { egui::Color32::from_rgb(48, 60, 86) };
         let p = ui.painter();
-        p.rect_filled(rect, egui::Rounding::same(9.0), track);
-        let x = egui::lerp(rect.left() + 9.0..=rect.right() - 9.0, t);
-        p.circle_filled(egui::pos2(x, rect.center().y), 7.0, egui::Color32::WHITE);
+        p.rect_filled(rect, egui::Rounding::same(2.0), fill);
+        p.rect_stroke(rect, egui::Rounding::same(2.0), egui::Stroke::new(1.0_f32, border));
+        let x = egui::lerp(rect.left() + 7.5..=rect.right() - 7.5, t);
+        let thumb = egui::Rect::from_center_size(egui::pos2(x, rect.center().y), egui::vec2(11.0, 9.0));
+        let thumb_color = if *on { ACCENT } else { egui::Color32::from_rgb(100, 114, 142) };
+        p.rect_filled(thumb, egui::Rounding::same(1.0), thumb_color);
     });
 }
 
-/// Barra fina de progresso (0..=1).
+/// Barra segmentada de progresso (0..=1).
 fn progress(ui: &mut egui::Ui, frac: f32, color: egui::Color32) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 4.0), egui::Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 5.0), egui::Sense::hover());
     let p = ui.painter();
-    p.rect_filled(rect, egui::Rounding::same(2.0), egui::Color32::from_rgb(30, 36, 50));
+    p.rect_filled(rect, egui::Rounding::same(1.0), egui::Color32::from_rgb(22, 28, 44));
     let w = rect.width() * frac.clamp(0.0, 1.0);
     if w > 0.0 {
-        p.rect_filled(egui::Rect::from_min_size(rect.min, egui::vec2(w, rect.height())), egui::Rounding::same(2.0), color);
+        p.rect_filled(egui::Rect::from_min_size(rect.min, egui::vec2(w, rect.height())), egui::Rounding::same(1.0), color);
+    }
+    for pct in [0.25_f32, 0.50, 0.75] {
+        let sx = rect.left() + rect.width() * pct;
+        p.line_segment(
+            [egui::pos2(sx, rect.top()), egui::pos2(sx, rect.bottom())],
+            egui::Stroke::new(1.0_f32, CARD_BG),
+        );
     }
 }
 
@@ -560,6 +647,14 @@ fn roshan_window(kills: usize, turbo: bool) -> (i32, i32) {
     (min / div, (min + 180) / div)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
+enum Voice {
+    #[default]
+    Male,
+    Female,
+    Mineirinho,
+}
+
 /// Escolhas do usuário, guardadas entre aberturas.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -567,8 +662,16 @@ struct Settings {
     // O GSI não informa o modo (customgamename vem vazio no Turbo): o usuário escolhe.
     turbo: bool,
     sound: bool,
+    rio: bool,
+    bounty: bool,
+    lotus: bool,
+    xp: bool,
     stack: bool,
-    voice_female: bool,
+    cura: bool,
+    tp: bool,
+    buyback: bool,
+    ult: bool,
+    voice: Voice,
     window_mode: bool,
     // Canto superior esquerdo da janela, em pontos (sem a escala do overlay).
     pos: Option<[f32; 2]>,
@@ -578,11 +681,41 @@ struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { turbo: true, sound: true, stack: true, voice_female: false, window_mode: false, pos: None, scale: 1.0 }
+        Self {
+            turbo: true,
+            sound: true,
+            rio: true,
+            bounty: true,
+            lotus: true,
+            xp: true,
+            stack: true,
+            cura: true,
+            tp: true,
+            buyback: true,
+            ult: true,
+            voice: Voice::Male,
+            window_mode: false,
+            pos: None,
+            scale: 1.0,
+        }
     }
 }
 
 impl Settings {
+    fn clip_enabled(&self, clip: &str) -> bool {
+        match clip {
+            "rio" => self.rio,
+            "bounty" => self.bounty,
+            "lotus" => self.lotus,
+            "xp" => self.xp,
+            "stack" => self.stack,
+            "cura" => self.cura,
+            "tp" => self.tp,
+            "buyback" => self.buyback,
+            "ult" => self.ult,
+            _ => true,
+        }
+    }
     fn path() -> Option<PathBuf> {
         #[cfg(target_os = "windows")]
         let dir = std::env::var_os("APPDATA").map(PathBuf::from);
@@ -615,6 +748,7 @@ struct DotaOverlayApp {
     window_mode_applied: bool,
     // Último tamanho pedido ao sistema (zero = pedir de novo).
     sent_size: egui::Vec2,
+    window_resize_ticks: u8,
     last_clock: Option<i32>,
     last_heal_alert: i32,
     hero_alerts: HeroAlerts,
@@ -628,16 +762,17 @@ struct DotaOverlayApp {
     scroll_to_explain: bool,
 }
 
-// Áudios embutidos no executável (voz masculina em sounds/, feminina em sounds/f/).
+// Áudios embutidos no executável (masculina em sounds/, feminina em sounds/f/, mineirinho em sounds/m/).
 macro_rules! clips {
     ($($name:literal),*) => {
         #[cfg(test)]
         const CLIPS: &[&str] = &[$($name),*];
-        fn clip_bytes(clip: &str, female: bool) -> Option<&'static [u8]> {
-            match (clip, female) {
+        fn clip_bytes(clip: &str, voice: Voice) -> Option<&'static [u8]> {
+            match (clip, voice) {
                 $(
-                    ($name, false) => Some(include_bytes!(concat!("../sounds/", $name, ".wav"))),
-                    ($name, true) => Some(include_bytes!(concat!("../sounds/f/", $name, ".wav"))),
+                    ($name, Voice::Male) => Some(include_bytes!(concat!("../sounds/", $name, ".wav"))),
+                    ($name, Voice::Female) => Some(include_bytes!(concat!("../sounds/f/", $name, ".wav"))),
+                    ($name, Voice::Mineirinho) => Some(include_bytes!(concat!("../sounds/m/", $name, ".wav"))),
                 )*
                 _ => None,
             }
@@ -657,7 +792,7 @@ fn audio_error(msg: String) {
 }
 
 // Uma thread de áudio com fila: os avisos tocam em sequência, sem se sobrepor.
-fn speak(alerts: Vec<(&'static str, &'static str)>, voice_female: bool) {
+fn speak(alerts: Vec<(&'static str, &'static str)>, voice: Voice) {
     static AUDIO: OnceLock<mpsc::Sender<&'static [u8]>> = OnceLock::new();
     let tx = AUDIO.get_or_init(|| {
         let (tx, rx) = mpsc::channel::<&'static [u8]>();
@@ -677,7 +812,7 @@ fn speak(alerts: Vec<(&'static str, &'static str)>, voice_female: bool) {
         tx
     });
     for (clip, _) in alerts {
-        if let Some(bytes) = clip_bytes(clip, voice_female) {
+        if let Some(bytes) = clip_bytes(clip, voice) {
             // A thread de áudio só termina se não abriu a saída de som.
             if tx.send(bytes).is_err() {
                 audio_error("Som: sem saída de áudio. Confira o dispositivo e reabra o app.".to_string());
@@ -694,6 +829,7 @@ impl DotaOverlayApp {
             settings: Settings::load(),
             window_mode_applied: false,
             sent_size: egui::Vec2::ZERO,
+            window_resize_ticks: 0,
             last_clock: None,
             last_heal_alert: NEVER,
             hero_alerts: HeroAlerts::default(),
@@ -719,64 +855,199 @@ impl DotaOverlayApp {
             egui::WindowLevel::AlwaysOnTop
         }));
         if wm {
+            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(580.0, 480.0)));
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(WINDOW_W, WINDOW_H)));
+        } else {
+            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(1.0, 1.0)));
         }
     }
 
-    /// Modo janela: detalhes do herói, timers com tempo absoluto, Roshan e explicações.
-    fn window_details(&mut self, ui: &mut egui::Ui, gs: &GameState, playing: bool, clock: i32) {
-        ui.spacing_mut().item_spacing = egui::vec2(8.0, 6.0);
-        egui::ScrollArea::vertical().show(ui, |ui| {
-            section_header(ui, "Preferências");
-            card(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing.x = 18.0;
-                    switch(ui, &mut self.settings.sound, "Som");
-                    switch(ui, &mut self.settings.voice_female, "Voz feminina");
-                    switch(ui, &mut self.settings.stack, "Aviso de stack");
-                    // Toca mesmo com o som desligado: é para conferir a saída de áudio.
-                    if ui.button("Testar som").clicked() {
-                        self.audio_msg = None;
-                        speak(vec![("rio", "")], self.settings.voice_female);
+    /// Modo janela: cabeçalho fixo, preferências, herói, timers, Roshan e explicações.
+    fn window_details(
+        &mut self,
+        ui: &mut egui::Ui,
+        gs: &GameState,
+        connected: bool,
+        check_mode: bool,
+        playing: bool,
+        clock: i32,
+    ) {
+        ui.spacing_mut().item_spacing = egui::vec2(8.0, 4.0);
+        paint_cyber_bg(ui);
+
+        // Cabeçalho fixo do dashboard
+        card_tinted(ui, egui::Color32::from_rgb(11, 15, 26), ACCENT.gamma_multiply(0.45), MAGENTA, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                ui.label(egui::RichText::new("DOTA//2").size(14.5).strong().monospace().color(ACCENT));
+                ui.label(egui::RichText::new("HUD").size(14.5).strong().monospace().color(MAGENTA));
+                if connected {
+                    pill(ui, "● Conectado", GOOD);
+                } else {
+                    pill(ui, "○ Aguardando Dota", GOLD);
+                }
+                ui.label(egui::RichText::new(fmt_time(clock)).size(16.5).strong().monospace().color(egui::Color32::WHITE));
+
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    if ui
+                        .add(action_btn("◧ OVERLAY", ACCENT))
+                        .on_hover_text("Voltar ao overlay compacto")
+                        .clicked()
+                    {
+                        self.settings.window_mode = false;
+                    }
+                    for (is_turbo, label) in [(false, "NORMAL"), (true, "TURBO")] {
+                        let active = gs.turbo == is_turbo;
+                        let btn = if active && check_mode {
+                            egui::Button::new(egui::RichText::new(format!("{label}?")).size(11.5).strong().color(egui::Color32::BLACK))
+                                .fill(GOLD)
+                                .rounding(egui::Rounding::same(2.0))
+                        } else if active {
+                            egui::Button::new(egui::RichText::new(label).size(11.5).strong().color(ACCENT))
+                                .fill(ACCENT.gamma_multiply(0.20))
+                                .stroke(egui::Stroke::new(1.0_f32, ACCENT.gamma_multiply(0.8)))
+                                .rounding(egui::Rounding::same(2.0))
+                        } else {
+                            egui::Button::new(egui::RichText::new(label).size(11.5).strong().color(MUTED))
+                                .fill(egui::Color32::from_rgb(18, 24, 40))
+                                .stroke(egui::Stroke::new(1.0_f32, CARD_STROKE))
+                                .rounding(egui::Rounding::same(2.0))
+                        };
+                        if ui.add(btn).on_hover_text("Modo da partida: clique para trocar").clicked() {
+                            self.settings.turbo = is_turbo;
+                            self.mode_check_until = None;
+                        }
                     }
                 });
-                ui.add_space(4.0);
+            });
+        });
+
+        // Avisos de áudio ou GSI abaixo do cabeçalho
+        if self.audio_msg.is_some() || !self.gsi_installed || self.gsi_msg.is_some() {
+            card_tinted(ui, GOLD.gamma_multiply(0.10), GOLD.gamma_multiply(0.45), GOLD, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    if let Some(msg) = &self.audio_msg {
+                        ui.colored_label(GOLD, msg);
+                    }
+                    if !self.gsi_installed && ui.add(action_btn("Instalar GSI", GOLD)).clicked() {
+                        match install_gsi() {
+                            Ok(path) => {
+                                self.gsi_installed = true;
+                                self.gsi_msg = Some(format!("GSI instalado em {}! Reabra o Dota.", path.display()));
+                            }
+                            Err(e) => self.gsi_msg = Some(e),
+                        }
+                    }
+                    if let Some(msg) = &self.gsi_msg {
+                        ui.colored_label(GOLD, msg);
+                    }
+                });
+            });
+        }
+
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            section_header(ui, "Preferências");
+            card(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Tamanho do overlay").color(egui::Color32::from_rgb(220, 226, 238)));
-                    ui.add(
-                        egui::Slider::new(&mut self.settings.scale, 0.7..=1.6)
-                            .step_by(0.1)
-                            .custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
-                    );
+                    switch(ui, &mut self.settings.sound, "Som geral");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        // Toca mesmo com o som desligado: é para conferir a saída de áudio.
+                        if ui.add(action_btn("▶ Testar", ACCENT)).clicked() {
+                            self.audio_msg = None;
+                            speak(vec![("rio", "")], self.settings.voice);
+                        }
+                        voice_chip(ui, &mut self.settings.voice, Voice::Mineirinho, "Mineirinho");
+                        voice_chip(ui, &mut self.settings.voice, Voice::Female, "Feminina");
+                        voice_chip(ui, &mut self.settings.voice, Voice::Male, "Masculina");
+                    });
+                });
+                ui.add_space(2.0);
+                ui.separator();
+                ui.add_space(2.0);
+                ui.add_enabled_ui(self.settings.sound, |ui| {
+                    ui.columns(3, |cols| {
+                        cols[0].spacing_mut().item_spacing.y = 6.0;
+                        switch(&mut cols[0], &mut self.settings.rio, "Runa do rio");
+                        switch(&mut cols[0], &mut self.settings.bounty, "Bounty");
+                        switch(&mut cols[0], &mut self.settings.lotus, "Lotus");
+
+                        cols[1].spacing_mut().item_spacing.y = 6.0;
+                        switch(&mut cols[1], &mut self.settings.xp, "Runa XP");
+                        switch(&mut cols[1], &mut self.settings.stack, "Stack (:45)");
+                        switch(&mut cols[1], &mut self.settings.cura, "Vida baixa");
+
+                        cols[2].spacing_mut().item_spacing.y = 6.0;
+                        switch(&mut cols[2], &mut self.settings.tp, "Sem TP");
+                        switch(&mut cols[2], &mut self.settings.buyback, "Buyback");
+                        switch(&mut cols[2], &mut self.settings.ult, "Ultimate");
+                    });
+                });
+                ui.add_space(2.0);
+                ui.separator();
+                ui.add_space(2.0);
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("Escala do overlay").size(12.5).color(egui::Color32::from_rgb(210, 218, 232)));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if (self.settings.scale - 1.0).abs() > 0.01 && ui.add(action_btn("100%", MUTED)).clicked() {
+                            self.settings.scale = 1.0;
+                        }
+                        ui.add(
+                            egui::Slider::new(&mut self.settings.scale, 0.7..=1.6)
+                                .step_by(0.1)
+                                .custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
+                        );
+                    });
                 });
             });
 
             section_header(ui, "Herói");
             card(ui, |ui| {
                 if !playing {
-                    ui.label(egui::RichText::new("Sem partida em jogo.").color(MUTED));
+                    ui.horizontal_wrapped(|ui| {
+                        pill(ui, "Em espera", MUTED);
+                        ui.label(
+                            egui::RichText::new("Vida, ouro, TP, buyback e ultimate aparecem automaticamente durante a partida.")
+                                .size(12.0)
+                                .color(MUTED),
+                        );
+                    });
                     return;
                 }
-                // Barra de vida larga com o número dentro; borda vermelha quando crítica.
-                let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 24.0), egui::Sense::hover());
+                // Barra de vida segmentada cyberpunk; borda vermelha quando crítica.
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 22.0), egui::Sense::hover());
                 let p = ui.painter();
-                p.rect_filled(rect, egui::Rounding::same(8.0), egui::Color32::from_rgb(28, 33, 46));
+                p.rect_filled(rect, egui::Rounding::same(2.0), egui::Color32::from_rgb(20, 25, 38));
                 let frac = gs.hp_percent.clamp(0, 100) as f32 / 100.0;
                 if frac > 0.0 {
                     let fill = egui::Rect::from_min_size(rect.min, egui::vec2(rect.width() * frac, rect.height()));
-                    p.rect_filled(fill, egui::Rounding::same(8.0), hp_color(gs.hp_percent).gamma_multiply(0.85));
+                    p.rect_filled(fill, egui::Rounding::same(2.0), hp_color(gs.hp_percent).gamma_multiply(0.85));
                 }
-                if gs.hp_percent <= LOW_HP_MAX {
-                    p.rect_stroke(rect, egui::Rounding::same(8.0), egui::Stroke::new(1.5_f32, BAD));
+                for pct in [0.25_f32, 0.50, 0.75] {
+                    let sx = rect.left() + rect.width() * pct;
+                    p.line_segment(
+                        [egui::pos2(sx, rect.top()), egui::pos2(sx, rect.bottom())],
+                        egui::Stroke::new(1.0_f32, CARD_BG),
+                    );
                 }
+                let hp_stroke = if gs.hp_percent <= LOW_HP_MAX { BAD } else { CARD_STROKE };
+                p.rect_stroke(rect, egui::Rounding::same(2.0), egui::Stroke::new(1.0_f32, hp_stroke));
                 p.text(
-                    rect.left_center() + egui::vec2(10.0, 0.0),
+                    rect.left_center() + egui::vec2(8.0, 0.0),
                     egui::Align2::LEFT_CENTER,
-                    format!("Vida {}%", gs.hp_percent),
-                    egui::FontId::proportional(13.0),
+                    "HP // VIDA",
+                    egui::FontId::monospace(11.5),
                     egui::Color32::WHITE,
                 );
-                ui.add_space(4.0);
+                p.text(
+                    rect.right_center() - egui::vec2(8.0, 0.0),
+                    egui::Align2::RIGHT_CENTER,
+                    format!("{}%", gs.hp_percent),
+                    egui::FontId::monospace(13.0),
+                    egui::Color32::WHITE,
+                );
+                ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
                     pill(ui, &format!("Ouro {}", gs.gold), GOLD);
                     if gs.alive { pill(ui, "Vivo", GOOD) } else { pill(ui, "Morto", BAD) }
@@ -808,11 +1079,23 @@ impl DotaOverlayApp {
             ];
             ui.columns(4, |cols| {
                 for (ui, (name, color, first, iv)) in cols.iter_mut().zip(rows) {
-                    card(ui, |ui| {
-                        let secs = next_spawn(clock, first, iv);
-                        ui.label(egui::RichText::new(name).size(12.0).color(color));
+                    let secs = next_spawn(clock, first, iv);
+                    let card_fill = if secs <= 10 { BAD.gamma_multiply(0.08) } else { CARD_BG };
+                    let card_stroke = if secs <= 10 {
+                        BAD.gamma_multiply(0.85)
+                    } else if secs <= 25 {
+                        GOLD.gamma_multiply(0.65)
+                    } else {
+                        color.gamma_multiply(0.32)
+                    };
+                    let corner_accent = if secs <= 10 { BAD } else { color };
+                    card_tinted(ui, card_fill, card_stroke, corner_accent, |ui| {
+                        let (bar, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 2.0), egui::Sense::hover());
+                        ui.painter().rect_filled(bar, 0.0, color.gamma_multiply(0.85));
+                        ui.add_space(3.0);
+                        ui.label(egui::RichText::new(name).size(11.5).strong().color(color));
                         ui.label(egui::RichText::new(fmt_time(secs)).size(24.0).strong().monospace().color(urgency_color(secs)));
-                        ui.label(egui::RichText::new(format!("às {}", fmt_time(clock + secs))).size(11.0).color(MUTED));
+                        ui.label(egui::RichText::new(format!("às {}", fmt_time(clock + secs))).size(10.5).color(MUTED));
                         // Antes do primeiro spawn a barra conta desde o início da partida.
                         let span = if clock < first { first.max(1) } else { iv };
                         progress(ui, 1.0 - secs as f32 / span as f32, color);
@@ -820,32 +1103,62 @@ impl DotaOverlayApp {
                 }
             });
 
-            if let Some(&death) = self.roshan_deaths.last() {
-                section_header(ui, "Roshan");
-                card(ui, |ui| {
-                    let (min_r, max_r) = roshan_window(self.roshan_deaths.len(), gs.turbo);
-                    let (left_min, left_max) = (death + min_r - clock, death + max_r - clock);
-                    let (status, color) = if left_max <= 0 {
-                        ("Vivo".to_string(), GOOD)
-                    } else if left_min <= 0 {
-                        (format!("Pode estar vivo · certeza em {}", fmt_time(left_max)), GOLD)
-                    } else {
-                        (format!("Respawn em {}–{}", fmt_time(left_min), fmt_time(left_max)), egui::Color32::WHITE)
-                    };
-                    ui.label(egui::RichText::new(status).size(16.0).strong().color(color));
-                    let deaths = self.roshan_deaths.iter().map(|d| fmt_time(*d)).collect::<Vec<_>>().join(" · ");
-                    ui.label(egui::RichText::new(format!("Mortes: {deaths}")).size(11.0).color(MUTED));
+            section_header(ui, "Roshan");
+            card_tinted(ui, CARD_BG, CARD_STROKE, GOLD.gamma_multiply(0.75), |ui| {
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        if let Some(&death) = self.roshan_deaths.last() {
+                            let (min_r, max_r) = roshan_window(self.roshan_deaths.len(), gs.turbo);
+                            let (left_min, left_max) = (death + min_r - clock, death + max_r - clock);
+                            let (status, color) = if left_max <= 0 {
+                                ("Vivo".to_string(), GOOD)
+                            } else if left_min <= 0 {
+                                (format!("Pode estar vivo · certeza em {}", fmt_time(left_max)), GOLD)
+                            } else {
+                                (format!("Respawn em {}–{}", fmt_time(left_min), fmt_time(left_max)), egui::Color32::WHITE)
+                            };
+                            ui.label(egui::RichText::new(status).size(15.0).strong().color(color));
+                            let deaths = self.roshan_deaths.iter().map(|d| fmt_time(*d)).collect::<Vec<_>>().join(" · ");
+                            ui.label(egui::RichText::new(format!("Mortes: {deaths}")).size(11.0).color(MUTED));
+                            ui.add_space(2.0);
+                            progress(ui, ((clock - death) as f32 / max_r.max(1) as f32).clamp(0.0, 1.0), color);
+                        } else {
+                            ui.label(
+                                egui::RichText::new("Vivo / Sem morte registrada")
+                                    .size(13.5)
+                                    .strong()
+                                    .color(egui::Color32::from_rgb(200, 208, 224)),
+                            );
+                            ui.label(
+                                egui::RichText::new("Registre quando o Roshan morrer para acompanhar a janela de respawn.")
+                                    .size(11.5)
+                                    .color(MUTED),
+                            );
+                        }
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        if ui.add(action_btn("⚔ Roshan morreu", GOLD)).clicked() {
+                            self.roshan_deaths.push(clock);
+                        }
+                        if !self.roshan_deaths.is_empty() && ui.add(action_btn("↩ Desfazer", MUTED)).clicked() {
+                            self.roshan_deaths.pop();
+                        }
+                    });
                 });
-            }
+            });
 
-            ui.add_space(10.0);
+            ui.add_space(6.0);
             let scroll = self.scroll_to_explain;
-            let explain = egui::CollapsingHeader::new(egui::RichText::new("COMO FUNCIONA").size(11.0).strong().color(MUTED))
+            let explain = egui::CollapsingHeader::new(egui::RichText::new("// COMO FUNCIONA").size(11.0).strong().monospace().color(ACCENT.gamma_multiply(0.85)))
                 .default_open(false)
                 .show(ui, |ui| {
                     card(ui, |ui| {
                         for &line in EXPLAIN {
-                            ui.label(egui::RichText::new(line).size(14.0).color(egui::Color32::from_rgb(190, 198, 214)));
+                            ui.horizontal_wrapped(|ui| {
+                                ui.label(egui::RichText::new("▸").size(13.0).strong().color(MAGENTA));
+                                ui.label(egui::RichText::new(line).size(13.0).color(egui::Color32::from_rgb(195, 204, 220)));
+                            });
                         }
                     });
                     // Fica abaixo da área visível: rola até o fim enquanto abre.
@@ -882,7 +1195,14 @@ impl eframe::App for DotaOverlayApp {
         if self.settings.window_mode != self.window_mode_applied {
             self.window_mode_applied = self.settings.window_mode;
             self.sent_size = egui::Vec2::ZERO;
+            if self.settings.window_mode {
+                self.window_resize_ticks = 3;
+            }
             self.apply_window_mode(ctx);
+        }
+        if self.window_resize_ticks > 0 {
+            self.window_resize_ticks -= 1;
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(WINDOW_W, WINDOW_H)));
         }
 
         // O X11 ignora o "sempre no topo" pedido antes de a janela aparecer; repete no início.
@@ -920,16 +1240,15 @@ impl eframe::App for DotaOverlayApp {
         }
         if playing {
             let mut alerts = rune_alerts(prev, clock, gs.turbo);
-            if self.settings.stack {
-                alerts.extend(stack_alert(prev, clock));
-            }
+            alerts.extend(stack_alert(prev, clock));
             alerts.extend(self.hero_alerts.check(&gs));
-            if low_hp && clock - self.last_heal_alert >= HEAL_ALERT_SECS {
+            if self.settings.cura && low_hp && clock - self.last_heal_alert >= HEAL_ALERT_SECS {
                 self.last_heal_alert = clock;
                 alerts.insert(0, ("cura", "Cura"));
             }
+            alerts.retain(|&(clip, _)| self.settings.clip_enabled(clip));
             if self.settings.sound && !alerts.is_empty() {
-                speak(alerts, self.settings.voice_female);
+                speak(alerts, self.settings.voice);
             }
         }
         // Dados de itens chegando = a cfg nova já está em uso.
@@ -938,13 +1257,13 @@ impl eframe::App for DotaOverlayApp {
         }
 
         let panel_frame = if self.settings.window_mode {
-            egui::Frame::none().fill(WINDOW_BG).inner_margin(egui::vec2(16.0, 12.0))
+            egui::Frame::none().fill(WINDOW_BG).inner_margin(egui::vec2(14.0, 10.0))
         } else {
             egui::Frame::none()
-                .fill(egui::Color32::from_rgba_unmultiplied(10, 14, 22, 220))
-                .rounding(8.0)
+                .fill(egui::Color32::from_rgba_unmultiplied(7, 9, 16, 228))
+                .rounding(3.0)
                 .inner_margin(6.0)
-                .stroke(egui::Stroke::new(1.5_f32, egui::Color32::from_rgb(0, 195, 255)))
+                .stroke(egui::Stroke::new(1.5_f32, ACCENT))
         };
 
         egui::CentralPanel::default()
@@ -963,115 +1282,109 @@ impl eframe::App for DotaOverlayApp {
                 if let Some(e) = AUDIO_ERR.lock().ok().and_then(|mut e| e.take()) {
                     self.audio_msg = Some(e);
                 }
-                if let Some(msg) = &self.audio_msg {
-                    ui.colored_label(egui::Color32::YELLOW, msg);
-                }
-                if !self.gsi_installed || self.gsi_msg.is_some() {
-                    ui.horizontal(|ui| {
-                        if !self.gsi_installed && ui.button("Instalar GSI").clicked() {
-                            match install_gsi() {
-                                Ok(path) => {
-                                    self.gsi_installed = true;
-                                    self.gsi_msg = Some(format!("GSI instalado em {}! Reabra o Dota.", path.display()));
+
+                if self.settings.window_mode {
+                    self.window_details(ui, &gs, connected, check_mode, playing, clock);
+                } else {
+                    if let Some(msg) = &self.audio_msg {
+                        ui.colored_label(egui::Color32::YELLOW, msg);
+                    }
+                    if !self.gsi_installed || self.gsi_msg.is_some() {
+                        ui.horizontal(|ui| {
+                            if !self.gsi_installed && ui.button("Instalar GSI").clicked() {
+                                match install_gsi() {
+                                    Ok(path) => {
+                                        self.gsi_installed = true;
+                                        self.gsi_msg = Some(format!("GSI instalado em {}! Reabra o Dota.", path.display()));
+                                    }
+                                    Err(e) => self.gsi_msg = Some(e),
                                 }
-                                Err(e) => self.gsi_msg = Some(e),
+                            }
+                            if let Some(msg) = &self.gsi_msg {
+                                ui.colored_label(egui::Color32::YELLOW, msg);
+                            }
+                        });
+                    }
+
+                    // Linha 1: Status, Relógio, Modo, Roshan, Janela
+                    let header = ui.horizontal(|ui| {
+                        let status_color = if connected { GOOD } else { GOLD };
+                        ui.colored_label(status_color, if connected { "⏺" } else { "○" });
+                        ui.colored_label(ACCENT, fmt_time(clock));
+                        let mode = if gs.turbo { "TURBO" } else { "NORMAL" };
+                        let mode_btn = if check_mode {
+                            egui::Button::new(egui::RichText::new(format!("{mode}?")).color(egui::Color32::BLACK).strong()).fill(GOLD)
+                        } else {
+                            egui::Button::new(egui::RichText::new(mode).color(ACCENT))
+                        };
+                        if ui.add(mode_btn).on_hover_text("Modo da partida: clique para trocar").clicked() {
+                            self.settings.turbo = !self.settings.turbo;
+                            self.mode_check_until = None;
+                        }
+                        ui.separator();
+                        let rosh = ui
+                            .button("Roshan")
+                            .on_hover_text("Clique: Roshan morreu\nBotão direito: desfazer");
+                        if rosh.clicked() {
+                            self.roshan_deaths.push(clock);
+                        }
+                        if rosh.secondary_clicked() {
+                            self.roshan_deaths.pop();
+                        }
+                        if let Some(&death) = self.roshan_deaths.last() {
+                            let (min_r, max_r) = roshan_window(self.roshan_deaths.len(), gs.turbo);
+                            let left_min = (death + min_r) - clock;
+                            let left_max = (death + max_r) - clock;
+                            if left_max <= 0 {
+                                ui.colored_label(GOOD, "VIVO");
+                            } else if left_min <= 0 {
+                                ui.colored_label(GOLD, fmt_time(left_max));
+                            } else {
+                                ui.label(format!("{}-{}", fmt_time(left_min), fmt_time(left_max)));
                             }
                         }
-                        if let Some(msg) = &self.gsi_msg {
-                            ui.colored_label(egui::Color32::YELLOW, msg);
+                        if playing {
+                            let green = egui::Color32::from_rgb(0, 255, 160);
+                            if gs.has_tp == Some(false) {
+                                ui.colored_label(egui::Color32::from_rgb(255, 70, 90), "SEM TP");
+                            }
+                            if gs.buyback_ready == Some(true) {
+                                ui.colored_label(green, "BB");
+                            }
+                            if gs.ult_cooldown == Some(0) {
+                                ui.colored_label(green, "ULT");
+                            }
+                        }
+                        if low_hp {
+                            ui.colored_label(egui::Color32::from_rgb(255, 60, 80), format!("❤ {}%", gs.hp_percent));
+                        }
+                        // Preferências ficam só no modo janela, para o overlay ficar enxuto.
+                        if ui
+                            .button("◨ Janela")
+                            .on_hover_text("Abrir janela maior, com preferências, mais informação e explicações")
+                            .clicked()
+                        {
+                            self.settings.window_mode = true;
                         }
                     });
-                }
-
-                // Linha 1: Status, Relógio, Modo, Roshan, Janela
-                let header = ui.horizontal(|ui| {
-                    let status_color = if connected { GOOD } else { GOLD };
-                    ui.colored_label(status_color, if connected { "⏺" } else { "○" });
-                    ui.colored_label(ACCENT, fmt_time(clock));
-                    let mode = if gs.turbo { "TURBO" } else { "NORMAL" };
-                    let mode_btn = if check_mode {
-                        egui::Button::new(egui::RichText::new(format!("{mode}?")).color(egui::Color32::BLACK).strong()).fill(GOLD)
-                    } else {
-                        egui::Button::new(egui::RichText::new(mode).color(ACCENT))
-                    };
-                    if ui.add(mode_btn).on_hover_text("Modo da partida: clique para trocar").clicked() {
-                        self.settings.turbo = !self.settings.turbo;
-                        self.mode_check_until = None;
-                    }
                     ui.separator();
-                    let rosh = ui
-                        .button("Roshan")
-                        .on_hover_text("Clique: Roshan morreu\nBotão direito: desfazer");
-                    if rosh.clicked() {
-                        self.roshan_deaths.push(clock);
-                    }
-                    if rosh.secondary_clicked() {
-                        self.roshan_deaths.pop();
-                    }
-                    if let Some(&death) = self.roshan_deaths.last() {
-                        let (min_r, max_r) = roshan_window(self.roshan_deaths.len(), gs.turbo);
-                        let left_min = (death + min_r) - clock;
-                        let left_max = (death + max_r) - clock;
-                        if left_max <= 0 {
-                            ui.colored_label(GOOD, "VIVO");
-                        } else if left_min <= 0 {
-                            ui.colored_label(GOLD, fmt_time(left_max));
-                        } else {
-                            ui.label(format!("{}-{}", fmt_time(left_min), fmt_time(left_max)));
-                        }
-                    }
-                    if playing {
-                        let green = egui::Color32::from_rgb(0, 255, 160);
-                        if gs.has_tp == Some(false) {
-                            ui.colored_label(egui::Color32::from_rgb(255, 70, 90), "SEM TP");
-                        }
-                        if gs.buyback_ready == Some(true) {
-                            ui.colored_label(green, "BB");
-                        }
-                        if gs.ult_cooldown == Some(0) {
-                            ui.colored_label(green, "ULT");
-                        }
-                    }
-                    if low_hp {
-                        ui.colored_label(egui::Color32::from_rgb(255, 60, 80), format!("❤ {}%", gs.hp_percent));
-                    }
-                    // Preferências ficam só no modo janela, para o overlay ficar enxuto.
-                    if ui
-                        .button(if self.settings.window_mode { "◧ Overlay" } else { "◨ Janela" })
-                        .on_hover_text(if self.settings.window_mode {
-                            "Voltar ao overlay compacto"
-                        } else {
-                            "Abrir janela maior, com preferências, mais informação e explicações"
-                        })
-                        .clicked()
-                    {
-                        self.settings.window_mode = !self.settings.window_mode;
-                    }
-                });
-                ui.separator();
 
-                // Linha 2: Timers horizontais compactos (só no overlay; o modo janela tem o grid).
-                let mut row2_right = 0.0_f32;
-                if !self.settings.window_mode {
+                    // Linha 2: Timers horizontais compactos (só no overlay; o modo janela tem o grid).
                     let chip = |ui: &mut egui::Ui, label: &str, secs: i32| {
                         ui.colored_label(urgency_color(secs), format!("{label} {}", fmt_time(secs)));
                     };
+                    let row2_right = ui
+                        .horizontal(|ui| {
+                            chip(ui, "Rio", next_spawn(clock, RIVER, RIVER));
+                            ui.separator();
+                            chip(ui, "Bounty", next_spawn(clock, 0, BOUNTY));
+                            ui.separator();
+                            chip(ui, "Lotus", next_spawn(clock, lotus_interval(gs.turbo), lotus_interval(gs.turbo)));
+                        })
+                        .response
+                        .rect
+                        .right();
 
-                    row2_right = ui.horizontal(|ui| {
-                        chip(ui, "Rio", next_spawn(clock, RIVER, RIVER));
-                        ui.separator();
-                        chip(ui, "Bounty", next_spawn(clock, 0, BOUNTY));
-                        ui.separator();
-                        chip(ui, "Lotus", next_spawn(clock, lotus_interval(gs.turbo), lotus_interval(gs.turbo)));
-                    })
-                    .response
-                    .rect
-                    .right();
-                }
-
-                if self.settings.window_mode {
-                    self.window_details(ui, &gs, playing, clock);
-                } else {
                     // Ajusta a janela ao conteúdo: largura pelas duas linhas de timers
                     // (mudam com Roshan, TP, BB...), altura pela linha do GSI que aparece e some.
                     let size = egui::vec2(
@@ -1107,17 +1420,27 @@ fn main() -> eframe::Result<()> {
         .err()
         .map(|e| format!("Porta 4000 indisponível: {e}"));
 
+    let initial = Settings::load();
     let mut viewport = egui::ViewportBuilder::default();
     // shortcut: se o monitor mudar, a posição salva pode cair fora da tela; apague "pos" no json.
-    if let Some(pos) = Settings::load().pos {
+    if let Some(pos) = initial.pos {
         viewport = viewport.with_position(pos);
     }
-    let options = eframe::NativeOptions {
-        viewport: viewport
+    viewport = if initial.window_mode {
+        viewport
+            .with_inner_size([WINDOW_W, WINDOW_H])
+            .with_min_inner_size([580.0, 480.0])
+            .with_decorations(true)
+            .with_transparent(false)
+    } else {
+        viewport
             .with_inner_size([WIDTH, 62.0])
             .with_always_on_top()
             .with_decorations(false)
-            .with_transparent(true),
+            .with_transparent(true)
+    };
+    let options = eframe::NativeOptions {
+        viewport,
         ..Default::default()
     };
 
@@ -1160,12 +1483,12 @@ mod tests {
     #[test]
     fn embedded_clips_decode() {
         for &clip in CLIPS {
-            for female in [false, true] {
-                let bytes = clip_bytes(clip, female).unwrap();
-                assert!(rodio::Decoder::new(std::io::Cursor::new(bytes)).is_ok(), "{clip} female={female}");
+            for voice in [Voice::Male, Voice::Female, Voice::Mineirinho] {
+                let bytes = clip_bytes(clip, voice).unwrap();
+                assert!(rodio::Decoder::new(std::io::Cursor::new(bytes)).is_ok(), "{clip} {voice:?}");
             }
         }
-        assert!(clip_bytes("nada", false).is_none());
+        assert!(clip_bytes("nada", Voice::Male).is_none());
     }
 
     #[test]
@@ -1182,18 +1505,37 @@ mod tests {
 
     #[test]
     fn settings() {
-        let s = Settings { turbo: false, sound: true, stack: false, voice_female: false, window_mode: false, pos: Some([120.0, 40.0]), scale: 1.3 };
+        let s = Settings {
+            turbo: false,
+            sound: true,
+            bounty: false,
+            stack: false,
+            tp: false,
+            voice: Voice::Mineirinho,
+            window_mode: false,
+            pos: Some([120.0, 40.0]),
+            scale: 1.3,
+            ..Settings::default()
+        };
         let roundtrip = serde_json::from_slice::<Settings>(&serde_json::to_vec(&s).unwrap()).unwrap();
         assert!(roundtrip.sound);
+        assert!(!roundtrip.bounty);
         assert!(!roundtrip.stack);
+        assert!(!roundtrip.tp);
+        assert!(roundtrip.rio);
         assert!(!roundtrip.turbo);
         assert_eq!(roundtrip.pos, Some([120.0, 40.0]));
         assert_eq!(roundtrip.scale, 1.3);
-        // Config antiga, sem "scale", abre em 100%.
-        assert_eq!(serde_json::from_str::<Settings>(r#"{"sound":false}"#).unwrap().scale, 1.0);
+        for &clip in CLIPS {
+            let expected = !matches!(clip, "bounty" | "stack" | "tp");
+            assert_eq!(roundtrip.clip_enabled(clip), expected, "{clip}");
+        }
+        // Config antiga, sem "scale" nem chaves individuais, abre com defaults ligados.
+        let legacy = serde_json::from_str::<Settings>(r#"{"sound":false}"#).unwrap();
+        assert_eq!(legacy.scale, 1.0);
+        assert!(legacy.stack && legacy.rio && legacy.bounty && legacy.lotus && legacy.xp && legacy.cura && legacy.tp && legacy.buyback && legacy.ult);
         // Arquivo antigo com turbo ainda carrega.
         assert!(!serde_json::from_str::<Settings>(r#"{"turbo":false,"sound":true,"stack":false,"voice_female":false,"window_mode":false}"#).unwrap().sound == false);
-        assert!(serde_json::from_str::<Settings>(r#"{"sound":false}"#).unwrap().stack);
     }
 
     #[test]
