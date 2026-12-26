@@ -1421,7 +1421,12 @@ fn main() -> eframe::Result<()> {
         .map(|e| format!("Porta 4000 indisponível: {e}"));
 
     let initial = Settings::load();
-    let mut viewport = egui::ViewportBuilder::default();
+    let icon = egui::IconData {
+        rgba: include_bytes!("../assets/icon_64.rgba").to_vec(),
+        width: 64,
+        height: 64,
+    };
+    let mut viewport = egui::ViewportBuilder::default().with_icon(Arc::new(icon));
     // shortcut: se o monitor mudar, a posição salva pode cair fora da tela; apague "pos" no json.
     if let Some(pos) = initial.pos {
         viewport = viewport.with_position(pos);
@@ -1489,6 +1494,7 @@ mod tests {
             }
         }
         assert!(clip_bytes("nada", Voice::Male).is_none());
+        assert_eq!(include_bytes!("../assets/icon_64.rgba").len(), 64 * 64 * 4);
     }
 
     #[test]
